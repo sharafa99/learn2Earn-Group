@@ -1,0 +1,8 @@
+__pycache__/
+*.py[cod]
+tasks.json
+*.tmp
+.venv/
+venv/
+
+sample.py

@@ -1,310 +1,147 @@
-# Imports
 import os
+import time
+import math
+import datetime
 import storage
 import expense_manager
 import models
-import time
-import datetime
 
-#Header design
+
 def header(text):
-    space = int((50-len(text))/2)
-    print("="*50,)
-    print(" "*space, end="")
-    print(f"{text}")
-    print("="*50)
+    space = max(0, (50 - len(text)) // 2)
+    print("=" * 50)
+    print(" " * space + text)
+    print("=" * 50)
 
-# Clear terminal
+
 def clear_terminal():
-    os.system('cls' if os.name == 'nt' else 'clear')
+    os.system("cls" if os.name == "nt" else "clear")
 
-def date_generator():
-    print("1. Use today's date\n2. Enter date manually")
+
+def get_amount():
     while True:
         try:
-            date_option = int(input("Select 1 or 2 for a date option: "))
-
+            amount = float(input("Insert your expense amount here: ").strip())
+            if not math.isfinite(amount) or amount <= 0:
+                raise ValueError
+            return round(amount, 2)
         except ValueError:
-            print("Please enter a number.")
-            continue
+            print("Enter a valid positive amount.")
 
-        if date_option not in (1, 2):
-            print("Please choose 1 or 2")
-            continue
-        break
 
-    if date_option == 1:
-        today_date = datetime.date.today()
-        expense_date = today_date.strftime("%Y-%m-%d")
-        
-    else:
-        while True:
-            date_text = input("Input your date here in the format (YYYY-MM-DD): ")
+def get_text(prompt):
+    while True:
+        value = input(prompt).strip()
+        if value:
+            return value
+        print("This field cannot be empty.")
+
+
+def date_generator():
+    while True:
+        option = input("1. Use today's date\n2. Enter date manually\nSelect 1 or 2: ").strip()
+        if option == "1":
+            return datetime.date.today().isoformat()
+        if option == "2":
+            date_text = input("Enter date (YYYY-MM-DD): ").strip()
             try:
-                converted_date = datetime.datetime.strptime(date_text, "%Y-%m-%d")
+                return datetime.date.fromisoformat(date_text).isoformat()
             except ValueError:
-                print("Error: Please input a value date")
-                continue
-            break
+                print("Enter a valid date in YYYY-MM-DD format.")
+        else:
+            print("Please choose 1 or 2.")
 
-        expense_date = converted_date.date()
-        expense_date = expense_date.strftime("%Y-%m-%d")
 
-    return expense_date
-
-def display_expense(new_expense):
-    print("\n")
-    print("="*87)
-    print(f"| DATE{'':>10} | AMOUNT{'':>5} | CATEGORY{'':>15} | DESCRIPION{'':>16} |")
-    print("|","="*83,"|", end="")
-    print("")
-
-    print(f"| {new_expense["Date"]:<15}| {new_expense["Amount"]:<11} | {new_expense["Category"]:<23} | {new_expense["Description"]:<26} |")
-    print("="*87)
-    
-    print("\n")
+def display_expense(item):
+    print("\nDate: {Date}\nAmount: ₦{Amount:.2f}\nCategory: {Category}\nDescription: {Description}".format(**item))
 
 
 def view_expense(expenses):
-    if len(expenses) == 0:
-        print("No expense found!")
-
-    else:
-        print("="*102)
-        print(f"| ID{'':>5} | DATE{'':>10} | AMOUNT{'':>10} | CATEGORY{'':>15} | DESCRIPION{'':>16} |")
-        print("|","="*98,"|", end="")
-        print("")
-
-        for key in expenses:
-
-            print(f"| {key:<7} | {expenses[key]["Date"]:<15}| {expenses[key]["Amount"]:<16} | {expenses[key]["Category"]:<23} | {expenses[key]["Description"]:<26} |")
-        print("="*102)
+    if not expenses:
+        print("No expenses found.")
+        return
+    print(f"{'ID':<6} {'DATE':<12} {'AMOUNT':<14} {'CATEGORY':<18} DESCRIPTION")
+    print("-" * 85)
+    for key, item in expenses.items():
+        print(f"{key:<6} {item['Date']:<12} ₦{item['Amount']:<13.2f} {item['Category']:<18} {item['Description']}")
 
 
-# Collection of expenses
-expenses = storage.load_storage("expenses.json")
+def pause():
+    input("\nPress Enter to return to the menu...")
 
-while True:
-    clear_terminal()
-    header("Expense Tracker")
-    print("\n")
-    print("1. Add expense")
-    print("2. View expenses")
-    print("3. View spending summary")
-    print("4. View category summary")
-    print("5. Delete expense")
-    print("6. Exit")
-    print("\n")
 
+def main():
+    expenses = storage.load_storage("expenses.json")
     while True:
-        try:
-            choice = int(input('choose an option: ').strip())
-
-        except ValueError:
-            print("Please enter a number.")
-            continue
-
-        if choice not in (1, 2, 3, 4, 5, 6):
-            print("Please choose 1, 2, 3, 4, 5 or 6.")
-            continue
-        break
-
-    if choice == 1:
-
         clear_terminal()
-        header("Add Expense")
-        print("\n")
+        header("Expense Tracker")
+        print("1. Add expense\n2. View expenses\n3. View spending summary\n4. View category summary\n5. Delete expense\n6. Exit")
+        choice = input("\nChoose an option: ").strip()
 
-        # Expense input
-        while True:
-            try:
-                amount = float(input("Insert your expense amount here: "))
+        if choice == "1":
+            clear_terminal()
+            header("Add Expense")
+            amount = get_amount()
+            category = get_text("Category: ")
+            description = get_text("Short description: ")
+            expense_date = date_generator()
+            new_expense = models.expense(amount, category, description, expense_date)
+            display_expense(new_expense)
+            if input("Save this expense? (yes/no): ").strip().lower() in ("yes", "y"):
+                expenses = expense_manager.add_expense(new_expense, expenses)
+                storage.save_expense(expenses, "expenses.json")
+                print("Expense saved successfully.")
+            else:
+                print("Expense was not saved.")
+            pause()
 
-            except ValueError:
-                print("Invalid input! text or empty text are not allowed. \nPlease insert Numerical values")
-                continue
+        elif choice == "2":
+            clear_terminal()
+            header("View Expenses")
+            view_expense(expenses)
+            pause()
 
+        elif choice == "3":
+            clear_terminal()
+            header("Spending Summary")
+            summary = expense_manager.build_spending_summary(expenses)
+            print(f"Total spending: ₦{summary['Total spending']:.2f}")
+            print(f"Number of expenses: {summary['Number of expenses']}")
+            print(f"Average expense: ₦{summary['Average expense']:.2f}")
+            pause()
+
+        elif choice == "4":
+            clear_terminal()
+            header("Category Summary")
+            totals = expense_manager.calculate_category_totals(expenses)
+            if not totals:
+                print("No expenses found.")
+            for category, total in totals.items():
+                print(f"{category}: ₦{total:.2f}")
+            pause()
+
+        elif choice == "5":
+            clear_terminal()
+            header("Delete Expense")
+            view_expense(expenses)
+            expense_id = input("\nEnter expense ID: ").strip()
+            if expense_id not in expenses:
+                print("Expense ID not found.")
+            elif input(f"Permanently delete expense {expense_id}? (y/n): ").strip().lower() == "y":
+                expenses, deleted = expense_manager.delete_expense(expenses, expense_id)
+                storage.save_expense(expenses, "expenses.json")
+                print("Expense deleted.")
+            else:
+                print("Deletion cancelled.")
+            pause()
+
+        elif choice == "6":
+            print("Goodbye.")
             break
-
-        while True:
-            try:
-                category = input("What category does the expense falls in: ")
-
-                if not category.strip() or any(char.isdigit() for char in category):
-                    raise ValueError("Invalid input! Numbers or empty text are not allowed.")
-
-            except ValueError as e:
-                print(f"Error: {e}")
-                continue
-            break
-
-        while True:
-            try:
-                description = input("Short expense description: ")
-
-                if not description.strip() or any(char.isdigit() for char in description):
-                    raise ValueError("Invalid input! Numbers or empty text are not allowed.")
-
-            except ValueError as e:
-                print(f"Error: {e}")
-                continue
-            break
-
-        expense_date = date_generator()
-
-        new_expense = models.expense(amount, category, description, expense_date)
-
-        display_expense(new_expense)
-
-        latest_expenses = expense_manager.add_expense(new_expense, expenses)
-
-        while True:
-            try:
-                save_expense = input("Would you like to save the above expense (yes / no): ")
-    
-                if not save_expense.strip() or any(char.isdigit() for char in save_expense):
-                    raise ValueError("Invalid input! Numbers or empty text are not allowed.")
-                allowed_words = ["yes","no"]
-                if save_expense.lower() not in allowed_words:
-                    raise ValueError(f"Please choose from: {', '.join(allowed_words)}")
-    
-            except ValueError as e:
-                print(f"Error: {e}")
-                continue
-    
-            break
-
-        if save_expense == "yes":
-            expenses = latest_expenses
-            storage.save_expense(expenses, "expenses.json")
-            print("\n")
-            print(f"Success! Your expense is saved successfully")
-            time.sleep(2)
         else:
-            print("\n")
-            print("Your expense is not saved")
-            time.sleep(2)
+            print("Please choose an option from 1 to 6.")
+            time.sleep(1)
 
-    if choice == 2:
-        clear_terminal()
-        header("View Expenses")
-        print("\n")
-        view_expense(expenses)
-        print("\n")
-        while True:
-            try:
-                back = input('Type "back" to return to the main menu: ').strip().lower()
-    
-                if back != "back":
-                    raise ValueError(f'Please type "back" when you are done viewing the expenses: ')
-    
-            except ValueError as e:
-                print(f"Error: {e}")
-                continue
-    
-            break
-        
-    if choice == 3:
-        clear_terminal()
-        header("Spending Summary")
-        print("\n")
 
-        spending_summary = expense_manager.build_spending_summary(expenses)
-
-        print(f"Total expenses:{'':>10} ₦ {spending_summary["Total spending"]}")
-        print()
-        print(f"Number of expenses:{'':>6} {spending_summary["Number of expenses"]}")
-        print()
-        print(f"Average expense:{'':>9} ₦ {spending_summary["Average expense"]}")
-        print("\n")
-
-        while True:
-            try:
-                back = input('Type "back" to return to the main menu: ').strip().lower()
-    
-                if back != "back":
-                    raise ValueError(f'Please type "back" when you are done viewing the expenses: ')
-    
-            except ValueError as e:
-                print(f"Error: {e}")
-                continue
-    
-            break
-        
-    if choice == 4:
-        clear_terminal()
-        header("View Category Summary")
-        print("\n")
-        category_totals = expense_manager.calculate_category_totals(expenses)
-
-        if not category_totals:
-            print("No expenses found.")
-            print()
-        else:
-            for key in category_totals:
-                print(f"{key:<25} ₦ {category_totals[key]}")
-
-            print("\n")
-        while True:
-            try:
-                back = input('Type "back" to return to the main menu: ').strip().lower()
-    
-                if back != "back":
-                    raise ValueError(f'Please type "back" to return to the main menu.')
-    
-            except ValueError as e:
-                print(f"Error: {e}")
-                continue
-    
-            break
-        
-    if choice == 5:
-        clear_terminal()
-        header("Delete Expense")
-        print("\n")
-        view_expense(expenses)
-        print("\n")
-
-        while True:
-            try:
-                expense_id = input("Delete the expense with the ID number: ")
-
-                if expense_id not in expenses:
-                    raise ValueError("Invalid ID number. ")
-            except ValueError as e:
-                print(f"Error: {e}")
-                continue
-
-            break
-        # delete_expense = expenses.pop(expense_id)
-        latest_expenses, deleted_expense = expense_manager.delete_expense(expenses, expense_id)
-        
-        print(f"The deleted expense is :")
-        display_expense(deleted_expense)
-        while True:
-            try:
-                final_delete = input(f"Are you sure you want to permanently delete the expense with the ID number {expense_id}? (y/n): ")
-    
-                if not final_delete.strip() or any(char.isdigit() for char in final_delete):
-                    raise ValueError("Invalid input! Numbers or empty text are not allowed.")
-                allowed_words = ["y","n"]
-                if final_delete.lower() not in allowed_words:
-                    raise ValueError(f"Please choose from: {', '.join(allowed_words)}")
-    
-            except ValueError as e:
-                print(f"Error: {e}")
-                continue
-    
-            break
-        if final_delete == "y":
-            expenses = latest_expenses
-            storage.save_expense(expenses, "expenses.json")
-            print("\n")
-            print(f"Success! Your expense is permanently deleted successfully")
-            time.sleep(2)
-        else:
-            print("Deleting the expense was not successful")
-            time.sleep(5)
-
-    if choice == 6:
-        break
+if __name__ == "__main__":
+    main()

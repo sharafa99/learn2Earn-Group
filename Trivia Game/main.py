@@ -2,136 +2,99 @@ import os
 import time
 import quiz_manager
 import score_manager
+import storage
 from logo import quiz_logo
 
+
 def header(text):
-    space = int((70-len(text))/2)
-    print("="*70,)
-    print(" "*space, end="")
-    print(f"{text}")
-    print("="*70)
+    print("=" * 70)
+    print(text.center(70))
+    print("=" * 70)
+
 
 def clear_terminal():
-    os.system('cls' if os.name == 'nt' else 'clear')
+    os.system("cls" if os.name == "nt" else "clear")
 
-def get_subject():
+
+def choose_from_list(title, choices):
     clear_terminal()
-    header("SELECT SUBJECT")
-    subject = ("Mathematics", "English", "Physics", "All subjects")
-    print()
-
-    for i, value in enumerate(subject):
-        print(f"{i+1}. {value}")
-    print()
-
+    header(title)
+    for index, value in enumerate(choices, start=1):
+        print(f"{index}. {value}")
     while True:
         try:
-            subject_name = int(input('choose a subject: ').strip())
-
+            selected = int(input("\nChoose an option: "))
+            if 1 <= selected <= len(choices):
+                return choices[selected - 1]
         except ValueError:
-            print("Please enter a number.")
-            continue
+            pass
+        print(f"Enter a number from 1 to {len(choices)}.")
 
-        if subject_name not in (1, 2, 3, 4):
-            print("Please choose 1, 2, 3, 4")
-            continue
-        break
-    print(f"\nYour SUBJECT choice is {subject[subject_name - 1].upper()}")
-    time.sleep(2)
-    return subject[subject_name - 1]
-
-def get_difficulty():
-    clear_terminal()
-    header("SELECT DIFFICULTY")
-    levels = ("Easy", "Medium", "Hard")
-    print()
-    for i, level in enumerate(levels):
-        print(f"{i+1}. {level}")
-    print()
-
-    while True:
-        try:
-            level_choice = int(input('choose difficulty: ').strip())
-
-        except ValueError:
-            print("Please enter a number.")
-            continue
-
-        if level_choice not in (1, 2, 3):
-            print("Please choose 1, 2, 3")
-            continue
-        break
-    print(f"Your difficulty level choice is {levels[level_choice - 1]}")
-    time.sleep(2)
-    return levels[level_choice - 1]
 
 def get_name():
     while True:
-        try:
-            name = input("Enter your name: ").capitalize()
+        name = input("Enter your name: ").strip()
+        if name:
+            return name
+        print("Name cannot be empty.")
 
-            if not name.strip() or any(char.isdigit() for char in name):
-                raise ValueError("Invalid input! Numbers or empty space is not allowed")
-
-        except ValueError as e:
-            print(f"Error: {e}")
-            continue
-        break
-    return name
 
 def user_config():
-    return {
-        "user_name" : get_name(),
-        "subject" : get_subject(),
-        "diff_level" : get_difficulty()
-    }
+    name = get_name()
+    subject = choose_from_list("SELECT SUBJECT", ["Mathematics", "English", "Physics", "All subjects"])
+    difficulty = choose_from_list("SELECT DIFFICULTY", ["Easy", "Medium", "Hard"])
+    return {"user_name": name, "subject": subject, "diff_level": difficulty}
 
-while True:
-    clear_terminal()
-    print(quiz_logo)
 
-    print("1. Play Game")
-    print("2. View High scores")
-    print("3. Exit")
-    print()
-
+def main():
     while True:
-        try:
-            choice = int(input('choose an option: ').strip())
+        clear_terminal()
+        print(quiz_logo)
+        print("1. Play Game\n2. View High Scores\n3. Exit")
+        choice = input("\nChoose an option: ").strip()
 
-        except ValueError:
-            print("Please enter a number.")
-            continue
+        if choice == "1":
+            player_config = user_config()
+            selected = quiz_manager.selected_questions(
+                player_config["subject"], player_config["diff_level"]
+            )
+            if not selected:
+                print("No questions are available for that selection.")
+                input("Press Enter to continue...")
+                continue
 
-        if choice not in (1, 2, 3):
-            print("Please choose 1, 2, 3")
-            continue
-        break
+            score, time_taken = quiz_manager.play_quiz(selected, player_config["subject"])
+            duration = quiz_manager.time_converter(time_taken)
+            percentage = score_manager.calculate_percentage(score, len(selected))
+            result = score_manager.build_result(
+                score, len(selected), percentage, duration, player_config
+            )
+            quiz_manager.display_result(result)
+            storage.save_score(result, "scores.json")
+            input("\nPress Enter to return to the menu...")
 
-    if choice == 1:
-        print()
-        
-        player_config = user_config()
+        elif choice == "2":
+            clear_terminal()
+            header("HIGH SCORES")
+            scores = storage.load_scores("scores.json")
+            if not scores:
+                print("No scores recorded yet.")
+            else:
+                for index, result in enumerate(
+                    sorted(scores, key=lambda item: item["percentage"], reverse=True)[:10],
+                    start=1
+                ):
+                    print(f"{index}. {result['user_name']} — {result['subject']} "
+                          f"({result['diff_level']}) — {result['percentage']:.1f}%")
+            input("\nPress Enter to return to the menu...")
 
-        selected = quiz_manager.selected_questions(player_config["subject"], player_config["diff_level"])
-
-        score, time_taken = quiz_manager.play_quiz(selected, player_config["subject"])
-
-        time_taken = quiz_manager.time_converter(time_taken)
-
-        percentage = score_manager.calculate_percentage(score, len(selected))
-
-        result = score_manager.build_result(score, len(selected), percentage, time_taken, player_config)
-
-        quiz_manager.display_result(result)
-        time.sleep(5)
-
-    elif choice == 2:
-        pass
-    else:
-        break
-        
+        elif choice == "3":
+            print("Thanks for playing!")
+            break
+        else:
+            print("Please choose 1, 2 or 3.")
+            time.sleep(1)
 
 
-
-    
+if __name__ == "__main__":
+    main()

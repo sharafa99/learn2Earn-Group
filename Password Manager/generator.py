@@ -3,66 +3,46 @@ import string
 
 
 def secure_shuffle(item):
-
-    last_index = len(item)-1
-
-    for i in range(last_index, 0, -1):
-        random_index = secrets.randbelow(i+1)
-
-        item[i], item[random_index] = item[random_index], item[i]
-
+    for index in range(len(item) - 1, 0, -1):
+        random_index = secrets.randbelow(index + 1)
+        item[index], item[random_index] = item[random_index], item[index]
     return item
 
+
 def generate_password():
-    alph_upper, alph_lower, num, punc =string.ascii_uppercase, string.ascii_lowercase ,string.digits, string.punctuation
-
-    characters = []
-    password = []
-    selected_categories = 0
-
+    categories = [
+        ("Include uppercase? (y/n): ", string.ascii_uppercase),
+        ("Include lowercase? (y/n): ", string.ascii_lowercase),
+        ("Include numbers? (y/n): ", string.digits),
+        ("Include special characters? (y/n): ", string.punctuation)
+    ]
     while True:
         try:
-            password_length = int(input("Password length: "))
-
+            length = int(input("Password length (8-64): "))
+            if 8 <= length <= 64:
+                break
         except ValueError:
-            print("Please enter a number.")
-            continue
-        if password_length < 8 or password_length > 20:
-            print("Your password must not be less than 8 and it must also not be greater than 20")
-            continue
+            pass
+        print("Enter a whole number between 8 and 64.")
 
-        break
+    selected = []
+    for prompt, characters in categories:
+        while True:
+            answer = input(prompt).strip().lower()
+            if answer in ("y", "n"):
+                if answer == "y":
+                    selected.append(characters)
+                break
+            print("Please enter y or n.")
 
-    uppercase_choice = input("Include uppercase? (y/n)").lower()
-    if uppercase_choice == 'y':
-        characters.extend(alph_upper)
-        selected_categories += 1
-        password.append(secrets.choice(alph_upper))
-
-    lowercase_choice = input("Include lowercase? (y/n)").lower()
-    if lowercase_choice == 'y':
-        characters.extend(alph_lower)
-        selected_categories += 1
-        password.append(secrets.choice(alph_lower))
-
-    number_choice = input("Include numbers? (y/n)").lower()
-    if number_choice == 'y':
-        characters.extend(num)
-        selected_categories += 1
-        password.append(secrets.choice(num))
-
-    punctuation_choice = input("Include special characters? (y/n)").lower()
-    if punctuation_choice == 'y':
-        characters.extend(punc)
-        selected_categories += 1
-        password.append(secrets.choice(punc))
-
-    # if characters == []:
-    if not characters:
+    if not selected:
+        print("Select at least one character category.")
+        return None
+    if length < len(selected):
+        print("Password length is too short for the selected categories.")
         return None
 
-    for _ in range(password_length - selected_categories):
-        password.append(secrets.choice(characters))
-
-    final_password = secure_shuffle(password)
-    return "".join(final_password)
+    password = [secrets.choice(group) for group in selected]
+    all_characters = "".join(selected)
+    password.extend(secrets.choice(all_characters) for _ in range(length - len(password)))
+    return "".join(secure_shuffle(password))

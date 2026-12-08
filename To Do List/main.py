@@ -1,346 +1,171 @@
 import os
-import sys
-import time
 import datetime
 import storage
 import models
 import task_manager
 
+
 def header(text):
-    space = int((50-len(text))/2)
-    print("="*50,)
-    print(" "*space, end="")
-    print(f"{text}")
-    print("="*50)
+    print("=" * 55)
+    print(text.center(55))
+    print("=" * 55)
+
 
 def clear_terminal():
-    os.system('cls' if os.name == 'nt' else 'clear')
+    os.system("cls" if os.name == "nt" else "clear")
 
-def display_task(new_task):
-    print("\n")
-    print("="*110)
-    print(f"| DATE{'':>10} | TITLE{'':>20} | PRIORITY{'':>10} | DUE DATE{'':>10} | COMPLETED{'':>10} |")
-    print("|","="*106,"|", end="")
-    print("")
-    if new_task["Due Date"] == None:
-        display_due_Date = "N/A"
-    else:
-        display_due_Date = new_task["Due Date"]
-
-    if new_task["Completed"] == True:
-        display_completed = "True"
-    else:
-        display_completed = "False"
-
-    print(f"| {new_task["Date Created"]:<15}| {new_task["Title"]:<25} | {new_task["Priority"]:18} | {display_due_Date:<18} | {display_completed:<19} |")
-    print("="*110)
-    
-    print("\n")
-
-def view_tasks(tasks):
-    if len(tasks) == 0:
-        print("No tasks found.")
-
-    else:
-        print("="*125)
-        print(f"| ID{'':>5} | DATE{'':>10} | TITLE{'':>30} | PRIORITY{'':>10} | DUE DATE{'':>7} | COMPLETED{'':>8} |")
-        print("|","="*121,"|", end="")
-        print("")
-
-        for key in tasks:
-            if tasks[key]["Due Date"] == None:
-                display_due_Date = "N/A"
-            else:
-                display_due_Date = tasks[key]["Due Date"]
-
-            if tasks[key]["Completed"] == True:
-                display_completed = "True"
-            else:
-                display_completed = "False"
-            
-
-            print(f"| {key:<7} | {tasks[key]["Date Created"]:<15}| {tasks[key]["Title"]:<35} | {tasks[key]["Priority"]:<18} | {display_due_Date:<15} | {display_completed:<17} |")
-        print("="*125)
-
-def show_menu():
-    clear_terminal()
-    header("📝 CLI TO-DO LIST")
-    print("\n")
-    print("1. Add task")
-    print("2. View tasks")
-    print("3. Mark task as completed")
-    print("4. Edit task")
-    print("5. Delete task")
-    print("6. Filter tasks")
-    print("7. Exit")
 
 def today_date():
-    today_date = datetime.date.today()
-    return today_date.strftime("%Y-%m-%d")
+    return datetime.date.today().isoformat()
+
 
 def due_date_generator():
-
     while True:
-        date_text = input("Input your date here in the format (YYYY-MM-DD): ")
+        date_text = input("Due date (YYYY-MM-DD): ").strip()
         try:
-            converted_date = datetime.datetime.strptime(date_text, "%Y-%m-%d")
+            return datetime.date.fromisoformat(date_text).isoformat()
         except ValueError:
-            print("Error: Please input a valid date")
-            continue
-        break
+            print("Enter a valid date in YYYY-MM-DD format.")
 
-    task_due_date = converted_date.date()
-    return task_due_date.strftime("%Y-%m-%d")
+
+def get_priority():
+    while True:
+        priority = input("Priority (Low/Medium/High): ").strip().capitalize()
+        if priority in ("Low", "Medium", "High"):
+            return priority
+        print("Choose Low, Medium or High.")
+
+
+def display_task(task):
+    print(f"Created: {task['Date Created']} | Title: {task['Title']} | "
+          f"Priority: {task['Priority']} | Due: {task['Due Date'] or 'N/A'} | "
+          f"Completed: {'Yes' if task['Completed'] else 'No'}")
+
+
+def view_tasks(tasks):
+    if not tasks:
+        print("No tasks found.")
+        return
+    print(f"{'ID':<6} {'CREATED':<12} {'PRIORITY':<10} {'STATUS':<12} {'DUE DATE':<12} TITLE")
+    print("-" * 85)
+    for task_id, task in tasks.items():
+        status = "Completed" if task["Completed"] else "Pending"
+        print(f"{task_id:<6} {task['Date Created']:<12} {task['Priority']:<10} "
+              f"{status:<12} {(task['Due Date'] or 'N/A'):<12} {task['Title']}")
+
+
+def pause():
+    input("\nPress Enter to return to the menu...")
+
 
 def main():
     tasks = storage.load_storage("tasks.json")
-    
     while True:
-        show_menu()
-        print()
-        while True:
-            try:
-                choice = int(input("Choose an option (1-7): ").strip())
+        clear_terminal()
+        header("CLI TO-DO LIST")
+        print("1. Add task\n2. View tasks\n3. Mark task as completed\n4. Edit task\n5. Delete task\n6. Filter tasks\n7. Exit")
+        choice = input("\nChoose an option (1-7): ").strip()
 
-            except ValueError:
-                print("Error: Empty space and text are no allowed: ")
+        if choice == "1":
+            title = input("Task title: ").strip()
+            if not title:
+                print("Title cannot be empty.")
+                pause()
                 continue
-
-            if choice not in (1, 2, 3, 4, 5, 6, 7):
-                print("Please choose option between (1-7)")
-                continue
-            break
-
-        if choice == 1:
-
-            clear_terminal()
-            header("Add Task")
-            print("\n")
-
-            while True:
-                try:
-                    title = input("Please input a title for the task: ")
-    
-                    if not title.strip() or any(char.isdigit() for char in title):
-                        raise ValueError("Invalid input! Numbers or empty text are not allowed.")
-    
-                except ValueError as e:
-                    print(f"Error: {e}")
-                    continue
-                break
-            
-            print("\n")
-
-            while True:
-                try:
-                    priority = input('Plese enter "Low", "Medium" or "High" for the priority level: ').capitalize()
-    
-                    if not priority.strip() or any(char.isdigit() for char in priority):
-                        raise ValueError("Invalid input! Numbers or empty text are not allowed.")
-                    allowed_words = ["Low","Medium", "High"]
-                    if priority not in allowed_words:
-                        raise ValueError(f"Please choose from: {', '.join(allowed_words)}")
-    
-                except ValueError as e:
-                    print(f"Error: {e}")
-                    continue
-                break
-
-            while True:
-                try:
-                    due_date_choice = input("Would you like to add a Due date to your task? (y/n)").lower()
-
-                    if not due_date_choice.strip() or any(char.isdigit() for char in due_date_choice):
-                        raise ValueError("Invalid input! Numbers or empty text are not allowed")
-
-                    allowed_words = ["y", "n"]
-                    if due_date_choice not in allowed_words:
-                        raise ValueError(f"Please choose from: {', '.join(allowed_words)}")
-
-                except ValueError as e:
-                    print(f"Error: {e}")
-                    continue
-
-                break
-
-            if due_date_choice == "y":
-                date_created = today_date()
-                due_date = due_date_generator()
+            priority = get_priority()
+            due_choice = input("Add a due date? (y/n): ").strip().lower()
+            due_date = due_date_generator() if due_choice == "y" else None
+            task = models.create_task(today_date(), title, priority, due_date)
+            display_task(task)
+            if input("Save task? (y/n): ").strip().lower() == "y":
+                tasks = task_manager.add_task(task, tasks)
+                storage.save_task(tasks, "tasks.json")
+                print("Task saved.")
             else:
-                date_created = today_date()
+                print("Task not saved.")
+            pause()
+
+        elif choice == "2":
+            view_tasks(tasks)
+            pause()
+
+        elif choice == "3":
+            view_tasks(tasks)
+            task_id = input("Task ID to mark completed: ").strip()
+            tasks, updated = task_manager.mark_task(task_id, tasks)
+            if updated:
+                storage.save_task(tasks, "tasks.json")
+                print("Task marked as completed.")
+            else:
+                print("Task ID not found or task is already completed.")
+            pause()
+
+        elif choice == "4":
+            view_tasks(tasks)
+            task_id = input("Task ID to edit: ").strip()
+            if task_id not in tasks:
+                print("Task ID not found.")
+                pause()
+                continue
+            current = tasks[task_id]
+            title = input(f"Title [{current['Title']}]: ").strip() or None
+            priority_input = input(f"Priority [{current['Priority']}] (blank to keep): ").strip()
+            priority = priority_input.capitalize() if priority_input else None
+            if priority is not None and priority not in ("Low", "Medium", "High"):
+                print("Invalid priority; no changes made.")
+                pause()
+                continue
+            due_input = input(f"Due date [{current['Due Date'] or 'N/A'}] (blank to keep, '-' to clear): ").strip()
+            if due_input == "-":
                 due_date = None
-
-            new_task = models.create_task(date_created, title, priority, due_date)
-
-            display_task(new_task)
-
-            latest_tasks = task_manager.add_task(new_task, tasks)
-
-            while True:
+                # edit_task uses None to mean unchanged; clear directly below.
+            elif due_input:
                 try:
-                    save_task = input("Would you like to save the above task (yes / no): ")
-        
-                    if not save_task.strip() or any(char.isdigit() for char in save_task):
-                        raise ValueError("Invalid input! Numbers or empty text are not allowed.")
-                    allowed_words = ["yes","no"]
-                    if save_task.lower() not in allowed_words:
-                        raise ValueError(f"Please choose from: {', '.join(allowed_words)}")
-        
-                except ValueError as e:
-                    print(f"Error: {e}")
-                    continue
-        
-                break
-    
-            if save_task == "yes":
-                tasks = latest_tasks
-                storage.save_task(tasks, "tasks.json")
-                print("\n")
-                print(f"Success! Your task is saved successfully")
-                time.sleep(2)
-            else:
-                print("\n")
-                print("Your task is not saved")
-                time.sleep(2)
-            time.sleep(3)
-        
-        elif choice == 2:
-            clear_terminal()
-            header("View Tasks")
-            print("\n")
-            view_tasks(tasks)
-            print("\n")
-            while True:
-                try:
-                    back = input('Type "back" to return to the main menu: ').strip().lower()
-        
-                    if back != "back":
-                        raise ValueError(f'Please type "back" when you are done viewing the expenses: ')
-        
-                except ValueError as e:
-                    print(f"Error: {e}")
-                    continue
-        
-                break
-        
-        elif choice == 3:
-            clear_terminal()
-            header("Mark Task as Completed")
-            print("\n")
-            view_tasks(tasks)
-            print("\n")
-
-            while True:
-                try:
-                    task_completed_id = int(input("Enter the ID of the task you would like to mark as completed: ").strip())
-                    
+                    due_date = datetime.date.fromisoformat(due_input).isoformat()
                 except ValueError:
-                    print("Please enter a number. ")
+                    print("Invalid date; no changes made.")
+                    pause()
                     continue
-                if not task_completed_id in tasks.keys():
-                    print("Invalid task ID")
-                    continue
-                break
-
-            modified_tasks, mark_task_report = task_manager.mark_task(task_completed_id, tasks)
-
-            if not mark_task_report:
-                print()
-                print(f"The task with the ID {task_completed_id} has already been marked 'Completed'")
-                time.sleep(5)
             else:
-                tasks = modified_tasks
-                storage.save_task(tasks, "tasks.json")
-                print("Task updated successfully")
-                time.sleep(5)
-        
-        elif choice == 4:
-            clear_terminal()
-            header("Edit Tasks")
-            print("\n")
+                due_date = None
+            tasks, updated = task_manager.edit_task(task_id, tasks, title, priority, due_date)
+            if due_input == "-":
+                tasks[task_id]["Due Date"] = None
+            storage.save_task(tasks, "tasks.json")
+            print("Task updated.")
+            pause()
+
+        elif choice == "5":
             view_tasks(tasks)
-            print("\n")
-
-            while True:
-                try:
-                    edit_task_id = int(input("Delete the task with the ID number: ").strip())
-                    
-                    if not edit_task_id:
-                        raise ValueError("Invalid input! letters or empty space are not allowed.")
-
-                    # if not deleted:
-                    #     raise ValueError("Invalid ID number supplied ")
-                        
-                except ValueError as e:
-                    print(f"Error: {e}")
-                    continue
-    
-                break
-
-            print(f"The task choosen to be Deleted is :")
-            display_task(task_deleted)
-
-            time.sleep(3)
-        
-        elif choice == 5:
-            clear_terminal()
-            header("Delete Tasks")
-            print("\n")
-            view_tasks(tasks)
-            print("\n")
-
-            while True:
-                try:
-                    deleting_task_id = int(input("Delete the task with the ID number: ").strip())
-                    
-                    if not deleting_task_id:
-                        raise ValueError("Invalid input! letters or empty space are not allowed.")
-                    
-                    refined_tasks, task_deleted, deleted = task_manager.delete_task(tasks, deleting_task_id)
-                                        
-                    if not deleted:
-                        raise ValueError("Invalid ID number supplied ")
-                        
-                except ValueError as e:
-                    print(f"Error: {e}")
-                    continue
-    
-                break
-
-            print(f"The task choosen to be Deleted is :")
-            display_task(task_deleted)
-            while True:
-                try:
-                    final_delete = input(f"Are you sure you want to permanently delete the task with the ID number {deleting_task_id}? (y/n): ").lower()
-        
-                    if not final_delete.strip() or any(char.isdigit() for char in final_delete):
-                        raise ValueError("Invalid input! Numbers or empty text are not allowed.")
-                    allowed_words = ["y","n"]
-                    if final_delete not in allowed_words:
-                        raise ValueError(f"Please choose from: {', '.join(allowed_words)}")
-        
-                except ValueError as e:
-                    print(f"Error: {e}")
-                    continue
-        
-                break
-            if final_delete == "y":
-                tasks = refined_tasks
+            task_id = input("Task ID to delete: ").strip()
+            if task_id not in tasks:
+                print("Task ID not found.")
+            elif input(f"Delete task {task_id}? (y/n): ").strip().lower() == "y":
+                tasks, _, _ = task_manager.delete_task(tasks, task_id)
                 storage.save_task(tasks, "tasks.json")
-                print("\n")
-                print(f"Success! Your task is permanently deleted successfully")
-                time.sleep(3)
+                print("Task deleted.")
             else:
-                print("Task Deleting was not successful")
-                time.sleep(5)
-        
-        elif choice == 6:
-            print("Filter tasks selected")
-            time.sleep(3)
-        
+                print("Deletion cancelled.")
+            pause()
+
+        elif choice == "6":
+            status = input("Status (all/pending/completed): ").strip().lower()
+            if status not in ("all", "pending", "completed"):
+                print("Invalid status.")
+            else:
+                priority_input = input("Priority filter (Low/Medium/High or blank): ").strip()
+                priority = priority_input.capitalize() if priority_input else None
+                filtered = task_manager.filter_tasks(tasks, status, priority)
+                view_tasks(filtered)
+            pause()
+
+        elif choice == "7":
+            print("Goodbye! Stay organised.")
+            break
         else:
-            print("\n👋 Goodbye! Thanks for staying organized.")
-            sys.exit()
-                     
+            print("Please choose an option from 1 to 7.")
+            pause()
+
+
 if __name__ == "__main__":
     main()

@@ -1,2 +1,8 @@
-expenses.json
 __pycache__
+*.py[cod]
+expenses.json
+*.tmp
+.venv/
+venv/
+
+__pycache__/
